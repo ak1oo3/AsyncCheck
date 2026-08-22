@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+jobs:
+  unit:
+    name: unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
+  e2e:
+    name: end-to-end saga + failure drills
+    runs-on: ubuntu-latest
+    services:
+      rabbitmq:
+        image: rabbitmq:3.13-alpine
+        env:
+          RABBITMQ_DEFAULT_USER: asynccheck
+          RABBITMQ_DEFAULT_PASS: asynccheck
+        ports: ['5672:5672']
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q check_running"
+          --health-interval 10s --health-timeout 10s --health-retries 12
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      PGPASSWORD: postgres
+      AMQP_MAX_ATTEMPTS: '3'
+      AMQP_RETRY_DELAY_MS: '1000'
+      OTEL_ENABLED: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      - name: create per-service databases and roles
+        run: psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f infra/postgres/init.sql
+
+      - name: start the five services
+        run: |
+          npm run dev > services.log 2>&1 &
+          for i in $(seq 1 60); do
+            if [ "$(grep -c 'http listening' services.log)" = "5" ]; then exit 0; fi
+            sleep 2
+          done
+          echo "services did not start"; cat services.log; exit 1
+
+      - name: end-to-end saga paths
+        run: npm run smoke
+
+      - name: failure-injection drills
+        run: npm run chaos
+
+      - name: cross-service consistency audit
+        run: npm run reconcile
+
+      - name: service logs
+        if: always()
+        run: tail -200 services.log

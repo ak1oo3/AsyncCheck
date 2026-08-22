@@ -1,0 +1,19 @@
+global:
+  scrape_interval: 5s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: asynccheck-services
+    metrics_path: /metrics
+    static_configs:
+      - targets:
+          - order-service:3000
+          - inventory-service:3000
+          - payment-service:3000
+          - shipping-service:3000
+          - notification-service:3000
+
+  - job_name: rabbitmq
+    metrics_path: /metrics
+    static_configs:
+      - targets: ['rabbitmq:15692']

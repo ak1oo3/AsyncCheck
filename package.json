@@ -1,0 +1,31 @@
+{
+  "name": "asynccheck",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Event-driven order processing system: 5 services, RabbitMQ, saga pattern with compensating transactions, idempotent consumers, OpenTelemetry tracing.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "workspaces": [
+    "packages/*",
+    "services/*"
+  ],
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "lint": "node --check packages/shared/src/index.js",
+    "up": "docker compose up -d --build",
+    "down": "docker compose down -v",
+    "logs": "docker compose logs -f --tail=100",
+    "smoke": "node scripts/smoke.js",
+    "bench": "node scripts/bench.js",
+    "chaos": "node scripts/chaos.js",
+    "test:watch": "node --test --watch tests/*.test.js",
+    "verify:tracing": "node scripts/verify-tracing.js",
+    "reconcile": "node scripts/reconcile.js",
+    "dev": "node scripts/dev.js"
+  },
+  "devDependencies": {
+    "undici": "^6.19.8"
+  }
+}
